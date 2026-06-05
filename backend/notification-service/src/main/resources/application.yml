@@ -1,0 +1,49 @@
+server:
+  port: 8085
+
+spring:
+  application:
+    name: notification-service
+
+  datasource:
+    url: jdbc:postgresql://localhost:5432/chuanliang
+    username: ${CHUANLIANG_DB_USER:chuanliang}
+    password: ${CHUANLIANG_DB_PASS:chuanliang}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 5
+      idle-timeout: 300000
+      connection-timeout: 20000
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: true
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
+
+springdoc:
+  api-docs:
+    path: /api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+jwt:
+  secret: ${JWT_SECRET:Y2h1YW5saWFuZy1zdXBwbHktY2hhaW4tc2VjcmV0LWtleS0yMDI0LXNlY3VyZS1jb25maWc=}
+  expiration: 86400000
+
+# Notification-specific configuration
+wechat:
+  work:
+    # corpId: wx1234567890abcdef
+    # corpSecret: your_corp_secret_here
+
+sms:
+  # provider: aliyun
+
+logging:
+  level:
+    com.chuanliang.notification: DEBUG

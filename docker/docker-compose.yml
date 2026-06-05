@@ -1,0 +1,179 @@
+version: "3.9"
+
+# =============================================================================
+# Chuanliang Supply Chain System — Local Development Environment
+# =============================================================================
+# Usage:
+#   docker compose up -d              # start all services
+#   docker compose down               # stop all services
+#   docker compose down -v            # stop and remove volumes
+#   docker compose logs -f <service>  # tail logs for a specific service
+# =============================================================================
+
+services:
+
+  # ---------------------------------------------------------------------------
+  # PostgreSQL 15 — Primary relational database
+  # ---------------------------------------------------------------------------
+  postgres:
+    image: postgres:15-alpine
+    container_name: chuanliang-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: chuanliang
+      POSTGRES_USER: chuanliang
+      POSTGRES_PASSWORD: chuanliang123
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ../scripts/init-db.sql:/docker-entrypoint-initdb.d/01-init-db.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U chuanliang -d chuanliang"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - chuanliang-net
+
+  # ---------------------------------------------------------------------------
+  # Redis 7 — Cache and session store
+  # ---------------------------------------------------------------------------
+  redis:
+    image: redis:7-alpine
+    container_name: chuanliang-redis
+    restart: unless-stopped
+    command: redis-server --requirepass chuanliang123
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "chuanliang123", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - chuanliang-net
+
+  # ---------------------------------------------------------------------------
+  # RabbitMQ 3.12 — Message broker
+  # ---------------------------------------------------------------------------
+  rabbitmq:
+    image: rabbitmq:3.12-management-alpine
+    container_name: chuanliang-rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: chuanliang
+      RABBITMQ_DEFAULT_PASS: chuanliang123
+    ports:
+      - "5672:5672"    # AMQP
+      - "15672:15672"  # Management UI
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - chuanliang-net
+
+  # ---------------------------------------------------------------------------
+  # MinIO — Object storage (S3-compatible)
+  # ---------------------------------------------------------------------------
+  minio:
+    image: minio/minio:latest
+    container_name: chuanliang-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin123
+    ports:
+      - "9000:9000"   # API
+      - "9001:9001"   # Web Console
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - chuanliang-net
+
+  # ---------------------------------------------------------------------------
+  # Elasticsearch 8 — Full-text search and analytics engine
+  # ---------------------------------------------------------------------------
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.13.4
+    container_name: chuanliang-es
+    restart: unless-stopped
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+      network.host: 0.0.0.0
+    ports:
+      - "9200:9200"
+      - "9300:9300"   # inter-node communication
+    volumes:
+      - es_data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s http://localhost:9200/_cluster/health | grep -q 'green\|yellow'"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+    networks:
+      - chuanliang-net
+
+  # ---------------------------------------------------------------------------
+  # Nacos — Service discovery and configuration management
+  # ---------------------------------------------------------------------------
+  nacos:
+    image: nacos/nacos-server:v2.3.2
+    container_name: chuanliang-nacos
+    restart: unless-stopped
+    environment:
+      MODE: standalone
+      PREFER_HOST_MODE: hostname
+      NACOS_AUTH_ENABLE: "false"
+    ports:
+      - "8848:8848"
+      - "9848:9848"   # gRPC
+    volumes:
+      - nacos_data:/home/nacos/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s http://localhost:8848/nacos/v1/console/health/readiness"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - chuanliang-net
+
+# =============================================================================
+# Named volumes for data persistence
+# =============================================================================
+volumes:
+  postgres_data:
+    name: chuanliang_postgres_data
+  redis_data:
+    name: chuanliang_redis_data
+  rabbitmq_data:
+    name: chuanliang_rabbitmq_data
+  minio_data:
+    name: chuanliang_minio_data
+  es_data:
+    name: chuanliang_es_data
+  nacos_data:
+    name: chuanliang_nacos_data
+
+# =============================================================================
+# Shared network
+# =============================================================================
+networks:
+  chuanliang-net:
+    name: chuanliang-net
+    driver: bridge
