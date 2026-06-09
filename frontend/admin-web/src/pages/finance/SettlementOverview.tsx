@@ -1,378 +1,118 @@
 import React, { useState } from 'react';
-import {
-  Card,
-  Row,
-  Col,
-  Statistic,
-  Table,
-  Input,
-  Button,
-  Tag,
-  Space,
-  Typography,
-} from 'antd';
-import {
-  SearchOutlined,
-  ArrowUpOutlined,
-  ArrowDownOutlined,
-} from '@ant-design/icons';
+import { Card, Row, Col, Statistic, Input, Button, Table, Tag, Space, Typography, message, Spin } from 'antd';
+import { SearchOutlined, ArrowUpOutlined, ArrowDownOutlined } from '@ant-design/icons';
+import dayjs from 'dayjs';
+import api from '../../services/api';
 
-const { Title, Text } = Typography;
-
-interface ArItem {
-  key: string;
-  arNo: string;
-  feeType: string;
-  amount: number;
-  contractPrice: number;
-  status: string;
-  dueDate: string;
-}
-
-interface ApItem {
-  key: string;
-  apNo: string;
-  feeType: string;
-  amount: number;
-  contractPrice: number;
-  status: string;
-  dueDate: string;
-}
+const { Title } = Typography;
 
 interface SettlementData {
-  businessNo: string;
-  customerName: string;
-  totalAR: number;
-  totalAP: number;
+  business_no: string;
+  total_receivable: number;
+  total_payable: number;
   balance: number;
-  arList: ArItem[];
-  apList: ApItem[];
+  receivables: any[];
+  payables: any[];
+  receivable_count: number;
+  payable_count: number;
 }
 
-const mockSettlement: SettlementData = {
-  businessNo: 'CL2024060100001IM',
-  customerName: '深圳市ABC科技有限公司',
-  totalAR: 168000.0,
-  totalAP: 145000.0,
-  balance: 23000.0,
-  arList: [
-    {
-      key: '1',
-      arNo: 'AR202406010001',
-      feeType: '服务费',
-      amount: 45000.0,
-      contractPrice: 48000.0,
-      status: '已收款',
-      dueDate: '2024-06-15',
-    },
-    {
-      key: '2',
-      arNo: 'AR202406010002',
-      feeType: '报关费',
-      amount: 3500.0,
-      contractPrice: 4000.0,
-      status: '待收款',
-      dueDate: '2024-06-20',
-    },
-    {
-      key: '3',
-      arNo: 'AR202406010003',
-      feeType: '运输费',
-      amount: 28000.0,
-      contractPrice: 30000.0,
-      status: '已开票',
-      dueDate: '2024-06-25',
-    },
-    {
-      key: '4',
-      arNo: 'AR202406010004',
-      feeType: '代理费',
-      amount: 15000.0,
-      contractPrice: 15000.0,
-      status: '已收款',
-      dueDate: '2024-06-10',
-    },
-    {
-      key: '5',
-      arNo: 'AR202406010005',
-      feeType: '仓储费',
-      amount: 8000.0,
-      contractPrice: 9000.0,
-      status: '待审核',
-      dueDate: '2024-06-30',
-    },
-  ],
-  apList: [
-    {
-      key: '1',
-      apNo: 'AP202406010001',
-      feeType: '国际运费',
-      amount: 2850.0,
-      contractPrice: 3000.0,
-      status: '已付款',
-      dueDate: '2024-06-05',
-    },
-    {
-      key: '2',
-      apNo: 'AP202406010002',
-      feeType: '关税',
-      amount: 19760.0,
-      contractPrice: 19760.0,
-      status: '已付款',
-      dueDate: '2024-06-05',
-    },
-    {
-      key: '3',
-      apNo: 'AP202406010003',
-      feeType: '国内运费',
-      amount: 1800.0,
-      contractPrice: 2000.0,
-      status: '待付款',
-      dueDate: '2024-06-12',
-    },
-    {
-      key: '4',
-      apNo: 'AP202406010004',
-      feeType: '港口操作费',
-      amount: 3200.0,
-      contractPrice: 3500.0,
-      status: '已付款',
-      dueDate: '2024-06-03',
-    },
-  ],
+const statusColor: Record<string, string> = {
+  PENDING_ENTRY: 'default', PENDING_REVIEW: 'processing', REVIEWED: 'cyan', INVOICED: 'blue',
+  PAID: 'success', COLLECTED: 'orange', COMPLETED: 'success', CANCELLED: 'default',
+};
+const statusName: Record<string, string> = {
+  PENDING_ENTRY: '待录入', PENDING_REVIEW: '待审核', REVIEWED: '审核完成', INVOICED: '已开票',
+  PAID: '已付款', COLLECTED: '已收款', COMPLETED: '已完结', CANCELLED: '已取消',
 };
 
-const arColumns = [
-  { title: '应收编号', dataIndex: 'arNo', key: 'arNo', width: 160 },
-  { title: '费用类型', dataIndex: 'feeType', key: 'feeType', width: 100 },
-  {
-    title: '金额',
-    dataIndex: 'amount',
-    key: 'amount',
-    width: 120,
-    render: (v: number) =>
-      `¥${v.toLocaleString('zh-CN', { minimumFractionDigits: 2 })}`,
-  },
-  {
-    title: '合同价',
-    dataIndex: 'contractPrice',
-    key: 'contractPrice',
-    width: 120,
-    render: (v: number) =>
-      `¥${v.toLocaleString('zh-CN', { minimumFractionDigits: 2 })}`,
-  },
-  {
-    title: '状态',
-    dataIndex: 'status',
-    key: 'status',
-    width: 90,
-    render: (s: string) => {
-      const colorMap: Record<string, string> = {
-        '已收款': 'success',
-        '待收款': 'orange',
-        '已开票': 'blue',
-        '待审核': 'processing',
-      };
-      return <Tag color={colorMap[s] || 'default'}>{s}</Tag>;
-    },
-  },
-  { title: '到期日', dataIndex: 'dueDate', key: 'dueDate', width: 100 },
-];
-
-const apColumns = [
-  { title: '应付编号', dataIndex: 'apNo', key: 'apNo', width: 160 },
-  { title: '费用类型', dataIndex: 'feeType', key: 'feeType', width: 100 },
-  {
-    title: '金额',
-    dataIndex: 'amount',
-    key: 'amount',
-    width: 120,
-    render: (v: number) =>
-      `¥${v.toLocaleString('zh-CN', { minimumFractionDigits: 2 })}`,
-  },
-  {
-    title: '合同价',
-    dataIndex: 'contractPrice',
-    key: 'contractPrice',
-    width: 120,
-    render: (v: number) =>
-      `¥${v.toLocaleString('zh-CN', { minimumFractionDigits: 2 })}`,
-  },
-  {
-    title: '状态',
-    dataIndex: 'status',
-    key: 'status',
-    width: 90,
-    render: (s: string) => {
-      const colorMap: Record<string, string> = {
-        '已付款': 'success',
-        '待付款': 'orange',
-      };
-      return <Tag color={colorMap[s] || 'default'}>{s}</Tag>;
-    },
-  },
-  { title: '到期日', dataIndex: 'dueDate', key: 'dueDate', width: 100 },
-];
-
 const SettlementOverview: React.FC = () => {
-  const [searchNo, setSearchNo] = useState('');
-  const [showResult, setShowResult] = useState(false);
-  const [settlement, setSettlement] = useState<SettlementData | null>(null);
+  const [businessNo, setBusinessNo] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [data, setData] = useState<SettlementData | null>(null);
 
-  const handleSearch = () => {
-    if (!searchNo.trim()) return;
-    // For demo, always show mock data for the default business
-    if (searchNo === mockSettlement.businessNo || searchNo === '1' || true) {
-      setSettlement(mockSettlement);
-      setShowResult(true);
-    }
+  const handleSearch = async () => {
+    if (!businessNo.trim()) { message.warning('请输入业务编号'); return; }
+    setLoading(true);
+    try {
+      const res: any = await api.get(`/finance/settlement/${businessNo.trim()}`);
+      setData(res.data || null);
+    } catch { message.error('查询失败，请检查业务编号'); setData(null); }
+    finally { setLoading(false); }
   };
+
+  const arColumns = [
+    { title: '应收编号', dataIndex: 'ar_no', key: 'ar_no', width: 160 },
+    { title: '费用类型', dataIndex: 'fee_type', key: 'fee_type', width: 100 },
+    { title: '金额', dataIndex: 'amount', key: 'amount', width: 120,
+      render: (v: number) => `¥${Number(v).toLocaleString()}` },
+    { title: '合同价', dataIndex: 'contract_price', key: 'contract_price', width: 120,
+      render: (v: number) => v ? `¥${Number(v).toLocaleString()}` : '-' },
+    { title: '状态', dataIndex: 'status', key: 'status', width: 90,
+      render: (v: string) => <Tag color={statusColor[v] || 'default'}>{statusName[v] || v}</Tag> },
+    { title: '到期日', dataIndex: 'due_date', key: 'due_date', width: 120,
+      render: (v: string) => v ? dayjs(v).format('YYYY-MM-DD') : '-' },
+  ];
+
+  const apColumns = [
+    { title: '应付编号', dataIndex: 'ap_no', key: 'ap_no', width: 160 },
+    { title: '费用类型', dataIndex: 'fee_type', key: 'fee_type', width: 100 },
+    { title: '金额', dataIndex: 'amount', key: 'amount', width: 120,
+      render: (v: number) => `¥${Number(v).toLocaleString()}` },
+    { title: '合同价', dataIndex: 'contract_price', key: 'contract_price', width: 120,
+      render: (v: number) => v ? `¥${Number(v).toLocaleString()}` : '-' },
+    { title: '状态', dataIndex: 'status', key: 'status', width: 90,
+      render: (v: string) => <Tag color={statusColor[v] || 'default'}>{statusName[v] || v}</Tag> },
+    { title: '到期日', dataIndex: 'due_date', key: 'due_date', width: 120,
+      render: (v: string) => v ? dayjs(v).format('YYYY-MM-DD') : '-' },
+  ];
 
   return (
     <div>
       <Card style={{ marginBottom: 16 }}>
-        <Title level={5} style={{ marginBottom: 16 }}>
-          结算总览查询
-        </Title>
-        <Space>
-          <Input
-            placeholder="请输入业务编号 (如 CL2024060100001IM)"
-            prefix={<SearchOutlined />}
-            value={searchNo}
-            onChange={(e) => setSearchNo(e.target.value)}
-            onPressEnter={handleSearch}
-            style={{ width: 400 }}
-            allowClear
-          />
-          <Button type="primary" onClick={handleSearch}>
-            查询
-          </Button>
-        </Space>
+        <Row gutter={16} align="middle">
+          <Col flex="auto">
+            <Input.Search
+              placeholder="输入业务编号（如 CL2024060100001IM）"
+              enterButton={<><SearchOutlined /> 查询</>}
+              size="large"
+              value={businessNo}
+              onChange={e => setBusinessNo(e.target.value)}
+              onSearch={handleSearch}
+              loading={loading}
+            />
+          </Col>
+        </Row>
       </Card>
 
-      {showResult && settlement && (
+      {loading && <div style={{ textAlign: 'center', padding: 60 }}><Spin size="large" /></div>}
+
+      {!loading && data && (
         <>
-          {/* Summary Cards */}
           <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
             <Col xs={24} sm={8}>
-              <Card>
-                <Statistic
-                  title="应收账款总计"
-                  value={settlement.totalAR}
-                  precision={2}
-                  prefix="¥"
-                  valueStyle={{ color: '#cf1322' }}
-                />
-              </Card>
+              <Card><Statistic title="总应收" value={data.total_receivable} prefix="¥" valueStyle={{ color: '#1890ff' }} precision={2} /></Card>
             </Col>
             <Col xs={24} sm={8}>
-              <Card>
-                <Statistic
-                  title="应付账款总计"
-                  value={settlement.totalAP}
-                  precision={2}
-                  prefix="¥"
-                  valueStyle={{ color: '#3f8600' }}
-                />
-              </Card>
+              <Card><Statistic title="总应付" value={data.total_payable} prefix="¥" valueStyle={{ color: '#ff4d4f' }} precision={2} /></Card>
             </Col>
             <Col xs={24} sm={8}>
-              <Card>
-                <Statistic
-                  title="余额"
-                  value={settlement.balance}
-                  precision={2}
-                  prefix="¥"
-                  valueStyle={{
-                    color: settlement.balance >= 0 ? '#3f8600' : '#cf1322',
-                  }}
-                  suffix={
-                    settlement.balance >= 0 ? (
-                      <ArrowUpOutlined />
-                    ) : (
-                      <ArrowDownOutlined />
-                    )
-                  }
-                />
-                <div style={{ marginTop: 4 }}>
-                  <Text type="secondary" style={{ fontSize: 12 }}>
-                    业务编号：{settlement.businessNo}
-                  </Text>
-                  <br />
-                  <Text type="secondary" style={{ fontSize: 12 }}>
-                    客户：{settlement.customerName}
-                  </Text>
-                </div>
-              </Card>
+              <Card><Statistic title="差额" value={data.balance} prefix={data.balance >= 0 ? <ArrowUpOutlined /> : <ArrowDownOutlined />} valueStyle={{ color: data.balance >= 0 ? '#52c41a' : '#ff4d4f' }} precision={2} /></Card>
             </Col>
           </Row>
 
-          {/* Dual Tables */}
-          <Row gutter={16}>
-            <Col xs={24} lg={12}>
-              <Card title="应收明细" style={{ marginBottom: 16 }}>
-                <Table
-                  columns={arColumns}
-                  dataSource={settlement.arList}
-                  pagination={false}
-                  size="small"
-                  scroll={{ x: 700 }}
-                  summary={() => (
-                    <Table.Summary.Row>
-                      <Table.Summary.Cell index={0} colSpan={2}>
-                        <strong>应收合计</strong>
-                      </Table.Summary.Cell>
-                      <Table.Summary.Cell index={2}>
-                        <strong>
-                          ¥{settlement.totalAR.toLocaleString('zh-CN', {
-                            minimumFractionDigits: 2,
-                          })}
-                        </strong>
-                      </Table.Summary.Cell>
-                      <Table.Summary.Cell index={3} colSpan={4} />
-                    </Table.Summary.Row>
-                  )}
-                />
-              </Card>
-            </Col>
-            <Col xs={24} lg={12}>
-              <Card title="应付明细" style={{ marginBottom: 16 }}>
-                <Table
-                  columns={apColumns}
-                  dataSource={settlement.apList}
-                  pagination={false}
-                  size="small"
-                  scroll={{ x: 700 }}
-                  summary={() => (
-                    <Table.Summary.Row>
-                      <Table.Summary.Cell index={0} colSpan={2}>
-                        <strong>应付合计</strong>
-                      </Table.Summary.Cell>
-                      <Table.Summary.Cell index={2}>
-                        <strong>
-                          ¥{settlement.totalAP.toLocaleString('zh-CN', {
-                            minimumFractionDigits: 2,
-                          })}
-                        </strong>
-                      </Table.Summary.Cell>
-                      <Table.Summary.Cell index={3} colSpan={4} />
-                    </Table.Summary.Row>
-                  )}
-                />
-              </Card>
-            </Col>
-          </Row>
+          <Card title={`应收账款明细 — ${data.business_no}（${data.receivable_count}笔）`} style={{ marginBottom: 16 }}>
+            <Table columns={arColumns} dataSource={data.receivables || []} rowKey="ar_no" pagination={false} size="middle" />
+          </Card>
+
+          <Card title={`应付账款明细（${data.payable_count}笔）`}>
+            <Table columns={apColumns} dataSource={data.payables || []} rowKey="ap_no" pagination={false} size="middle" />
+          </Card>
         </>
       )}
 
-      {!showResult && (
-        <Card>
-          <div style={{ textAlign: 'center', padding: '80px 0', color: '#999' }}>
-            <Text type="secondary" style={{ fontSize: 16 }}>
-              输入业务编号查询结算信息
-            </Text>
-          </div>
-        </Card>
+      {!loading && !data && (
+        <Card><div style={{ textAlign: 'center', padding: 40, color: '#999' }}>输入业务编号查询结算总览</div></Card>
       )}
     </div>
   );

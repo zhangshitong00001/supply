@@ -1,82 +1,66 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import ProTable, { ProColumns, ActionType } from '@ant-design/pro-table';
-import { Button, Tag, Space, message } from 'antd';
-import { PlusOutlined } from '@ant-design/icons';
+import { Button, Tag, Space, message, Modal, Form, Input, InputNumber, Select, DatePicker } from 'antd';
+import { PlusOutlined, SyncOutlined, DollarOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
+import api from '../../services/api';
 
-interface CustomsItem {
-  id: number;
-  customsNo: string;
-  businessNo: string;
-  customsType: string;
-  declarationType: string;
-  customsPort: string;
-  status: string;
-  submitTime: string;
-  releaseTime: string;
-  amount: number;
-  taxAmount: number;
-}
+interface CItem { id: number; declaration_no: string; business_no: string; customs_type: string; declaration_type: string; customs_port: string; status: string; submit_time: string; release_time: string; amount: number; tax_amount: number; }
 
-const mockData: CustomsItem[] = [
-  { id: 1, customsNo: 'CD20260603001', businessNo: 'BO20260601001', customsType: '进口报关', declarationType: '一般贸易', customsPort: '蛇口海关', status: '已放行', submitTime: '2026-06-03 10:00', releaseTime: '2026-06-03 16:00', amount: 152000, taxAmount: 19760 },
-  { id: 2, customsNo: 'CD20260603002', businessNo: 'BO20260601001', customsType: '进口检验检疫', declarationType: '法检', customsPort: '蛇口海关', status: '审核中', submitTime: '2026-06-03 14:00', releaseTime: '', amount: 0, taxAmount: 0 },
-  { id: 3, customsNo: 'CD20260528001', businessNo: 'BO20260528001', customsType: '出口报关', declarationType: '一般贸易', customsPort: '浦东海关', status: '已放行', submitTime: '2026-05-28 09:00', releaseTime: '2026-05-28 15:30', amount: 285000, taxAmount: 0 },
-  { id: 4, customsNo: 'CD20260525001', businessNo: 'BO20260525001', customsType: '出口报关', declarationType: '一般贸易', customsPort: '宁波海关', status: '已放行', submitTime: '2026-05-25 11:00', releaseTime: '2026-05-25 17:00', amount: 198000, taxAmount: 0 },
-  { id: 5, customsNo: 'CD20260601001', businessNo: 'BO20260601004', customsType: '进口报关', declarationType: '加工贸易', customsPort: '皇岗海关', status: '申报中', submitTime: '2026-06-01 08:30', releaseTime: '', amount: 320000, taxAmount: 41600 },
-  { id: 6, customsNo: 'CD20260520001', businessNo: 'BO20260520001', customsType: '进口报关', declarationType: '一般贸易', customsPort: '外港海关', status: '已放行', submitTime: '2026-05-20 14:00', releaseTime: '2026-05-21 10:00', amount: 175000, taxAmount: 22750 },
-  { id: 7, customsNo: 'CD20260515001', businessNo: 'BO20260515001', customsType: '出口报关', declarationType: '一般贸易', customsPort: '青岛海关', status: '查验中', submitTime: '2026-05-15 10:00', releaseTime: '', amount: 420000, taxAmount: 0 },
-];
-
-const statusMap: Record<string, string> = {
-  '申报中': 'processing',
-  '审核中': 'processing',
-  '查验中': 'warning',
-  '已放行': 'success',
-  '退单': 'error',
-};
+const sMap: Record<string, string> = { PENDING: 'default', SUBMITTED: 'processing', UNDER_REVIEW: 'processing', RELEASED: 'success', ABNORMAL: 'error' };
+const sName: Record<string, string> = { PENDING: '待申报', SUBMITTED: '已申报', UNDER_REVIEW: '审核中', RELEASED: '已放行', ABNORMAL: '异常' };
 
 const CustomsClearance: React.FC = () => {
   const actionRef = useRef<ActionType>();
+  const [modalOpen, setModalOpen] = useState(false);
+  const [saveLoading, setSaveLoading] = useState(false);
+  const [form] = Form.useForm();
 
-  const columns: ProColumns<CustomsItem>[] = [
-    { title: '报关编号', dataIndex: 'customsNo', key: 'customsNo', width: 160, search: false },
-    { title: '业务编号', dataIndex: 'businessNo', key: 'businessNo', width: 160 },
-    { title: '报关类型', dataIndex: 'customsType', key: 'customsType', width: 130, valueType: 'select', valueEnum: { '进口报关': { text: '进口报关' }, '出口报关': { text: '出口报关' }, '进口检验检疫': { text: '进口检验检疫' } } },
-    { title: '申报类型', dataIndex: 'declarationType', key: 'declarationType', width: 100 },
-    { title: '口岸', dataIndex: 'customsPort', key: 'customsPort', width: 110 },
-    {
-      title: '状态', dataIndex: 'status', key: 'status', width: 90,
-      valueType: 'select',
-      valueEnum: { '申报中': { text: '申报中' }, '审核中': { text: '审核中' }, '查验中': { text: '查验中' }, '已放行': { text: '已放行' } },
-      render: (_, r) => <Tag color={statusMap[r.status]}>{r.status}</Tag>,
-    },
-    { title: '申报时间', dataIndex: 'submitTime', key: 'submitTime', width: 150, render: (_, r) => dayjs(r.submitTime).format('MM-DD HH:mm') },
-    { title: '放行时间', dataIndex: 'releaseTime', key: 'releaseTime', width: 150, render: (_, r) => r.releaseTime ? dayjs(r.releaseTime).format('MM-DD HH:mm') : '-' },
-    { title: '金额', dataIndex: 'amount', key: 'amount', width: 120, search: false, render: (_, r) => r.amount > 0 ? `¥${r.amount.toLocaleString()}` : '-' },
-    { title: '税金', dataIndex: 'taxAmount', key: 'taxAmount', width: 110, search: false, render: (_, r) => r.taxAmount > 0 ? <Tag color="orange">¥{r.taxAmount.toLocaleString()}</Tag> : '-' },
-    { title: '操作', key: 'action', width: 120, search: false, render: () => <Space><a>查看</a><a>编辑</a></Space> },
+  const columns: ProColumns<CItem>[] = [
+    { title: '报关编号', dataIndex: 'declaration_no', key: 'declaration_no', width: 170, search: false },
+    { title: '业务编号', dataIndex: 'business_no', key: 'business_no', width: 160 },
+    { title: '报关类型', dataIndex: 'customs_type', key: 'customs_type', width: 100, search: false,
+      render: (v) => <Tag>{v === 'IMPORT' ? '进口' : v === 'EXPORT' ? '出口' : v}</Tag> },
+    { title: '口岸', dataIndex: 'customs_port', key: 'customs_port', width: 110 },
+    { title: '状态', dataIndex: 'status', key: 'status', width: 90,
+      render: (_, r) => <Tag color={sMap[r.status]||'default'}>{sName[r.status]||r.status}</Tag> },
+    { title: '金额', dataIndex: 'amount', key: 'amount', width: 110, search: false,
+      render: (_, r) => r.amount > 0 ? `¥${Number(r.amount).toLocaleString()}` : '-' },
+    { title: '税金', dataIndex: 'tax_amount', key: 'tax_amount', width: 100, search: false,
+      render: (_, r) => r.tax_amount > 0 ? <Tag color="orange">¥{Number(r.tax_amount).toLocaleString()}</Tag> : '-' },
+    { title: '操作', key: 'action', width: 180, search: false,
+      render: (_, r) => <Space size="small">
+        {['PENDING','SUBMITTED','UNDER_REVIEW'].includes(r.status) && <a onClick={async () => { await api.post(`/customs/declarations/${r.id}/sync`); message.success('同步成功'); actionRef.current?.reload(); }}><SyncOutlined /> 同步</a>}
+        {r.status === 'RELEASED' && <a onClick={async () => { await api.post(`/customs/declarations/${r.id}/send-tax-confirmation`); message.success('发送成功'); actionRef.current?.reload(); }}><DollarOutlined /> 缴税确认</a>}
+      </Space> },
   ];
 
+  const handleCreate = async () => {
+    try { const v = await form.validateFields(); setSaveLoading(true); await api.post('/customs/declarations', v); message.success('创建成功'); setModalOpen(false); form.resetFields(); actionRef.current?.reload(); }
+    catch (err: any) { if (!err?.errorFields) message.error(err?.response?.data?.message || '创建失败'); } finally { setSaveLoading(false); }
+  };
+
   return (
-    <ProTable<CustomsItem>
-      headerTitle="报关管理"
-      actionRef={actionRef}
-      rowKey="id"
-      search={{ labelWidth: 'auto' }}
-      toolBarRender={() => [<Button key="create" type="primary" icon={<PlusOutlined />}>新增报关单</Button>]}
-      request={async (params) => {
-        let data = [...mockData];
-        if (params.businessNo) data = data.filter((i) => i.businessNo.includes(params.businessNo as string));
-        if (params.customsType) data = data.filter((i) => i.customsType === params.customsType);
-        if (params.status) data = data.filter((i) => i.status === params.status);
-        const page = (params.current || 1) - 1;
-        return { data: data.slice(page * (params.pageSize || 10), (page + 1) * (params.pageSize || 10)), total: data.length, success: true };
-      }}
-      columns={columns}
-      pagination={{ pageSize: 10 }}
-    />
+    <>
+      <ProTable<CItem> headerTitle="报关管理" actionRef={actionRef} rowKey="id" search={{ labelWidth: 'auto' }}
+        toolBarRender={() => [<Button key="new" type="primary" icon={<PlusOutlined />} onClick={() => { form.resetFields(); setModalOpen(true); }}>新增报关单</Button>]}
+        request={async (params) => {
+          try {
+            const query: any = { page: (params.current||1)-1, size: params.pageSize||10 };
+            if (params.business_no) query.business_no = params.business_no;
+            const res: any = await api.get('/customs/declarations', { params: query });
+            return { data: res.data?.content || [], total: res.data?.total_elements || 0, success: true };
+          } catch { return { data:[], total:0, success:false }; }
+        }} columns={columns} pagination={{ pageSize: 10, showSizeChanger: true, showQuickJumper: true, showTotal: (total: number) => `共 ${total} 条`, pageSizeOptions: ["10","20","50","100"] }} />
+      <Modal title="新增报关单" open={modalOpen} onCancel={() => setModalOpen(false)} onOk={handleCreate} confirmLoading={saveLoading} width={500} destroyOnClose>
+        <Form form={form} layout="vertical">
+          <Form.Item name="business_no" label="业务编号" rules={[{ required: true }]}><Input /></Form.Item>
+          <Form.Item name="customs_type" label="报关类型"><Select options={[{value:'IMPORT',label:'进口'},{value:'EXPORT',label:'出口'}]} /></Form.Item>
+          <Form.Item name="port" label="口岸"><Input placeholder="如：蛇口海关" /></Form.Item>
+          <Form.Item name="declared_amount" label="申报金额"><InputNumber min={0} style={{ width: '100%' }} /></Form.Item>
+        </Form>
+      </Modal>
+    </>
   );
 };
-
 export default CustomsClearance;

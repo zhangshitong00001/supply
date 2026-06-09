@@ -1,42 +1,155 @@
+/* =============================================================================
+   Chuanliang Supply Chain — Global Styles
+   ============================================================================= */
+
+/* ---- Dynamic animated background ---- */
 body {
   margin: 0;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  min-height: 100vh;
+  background: linear-gradient(-45deg, #ee7752, #e73c7e, #23a6d5, #23d5ab);
+  background-size: 400% 400%;
+  animation: gradientShift 15s ease infinite;
+  background-attachment: fixed;
+}
+
+@keyframes gradientShift {
+  0%   { background-position: 0% 50%; }
+  25%  { background-position: 100% 0%; }
+  50%  { background-position: 100% 100%; }
+  75%  { background-position: 0% 100%; }
+  100% { background-position: 0% 50%; }
+}
+
+/* Subtle floating particles overlay */
+body::before {
+  content: '';
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background:
+    radial-gradient(circle at 20% 80%, rgba(255,255,255,0.08) 0%, transparent 50%),
+    radial-gradient(circle at 80% 20%, rgba(255,255,255,0.06) 0%, transparent 50%),
+    radial-gradient(circle at 40% 40%, rgba(255,255,255,0.04) 0%, transparent 50%);
+  pointer-events: none;
+  z-index: 0;
+  animation: particleFloat 20s ease-in-out infinite;
+}
+
+@keyframes particleFloat {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33%  { transform: translate(2%, -1%) scale(1.02); }
+  66%  { transform: translate(-1%, 1%) scale(0.98); }
 }
 
 #root {
-  height: 100vh;
+  min-height: 100vh;
+  position: relative;
+  z-index: 1;
 }
 
-/* Price warning row styles for Accounts Receivable */
-.row-warning-red {
-  background-color: #fff2f0 !important;
+/* ---- ProLayout overrides — translucent header & sidebar ---- */
+.ant-pro-layout .ant-pro-layout-bg-list {
+  background: transparent !important;
 }
 
-.row-warning-yellow {
-  background-color: #fffbe6 !important;
+.ant-pro-layout .ant-layout {
+  background: transparent !important;
 }
 
-/* Table row hover override for warning rows */
-.row-warning-red:hover > td,
-.row-warning-yellow:hover > td {
-  background-color: inherit !important;
+/* Sidebar with glassmorphism effect */
+.ant-pro-sider,
+.ant-layout-sider {
+  background: rgba(255, 255, 255, 0.12) !important;
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-right: 1px solid rgba(255, 255, 255, 0.18) !important;
 }
 
-/* Smoother scrollbar */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+/* Header with glassmorphism */
+.ant-pro-top-nav-header,
+.ant-pro-global-header,
+.ant-layout-header {
+  background: rgba(255, 255, 255, 0.85) !important;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06) !important;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
 }
 
-::-webkit-scrollbar-track {
-  background: #f1f1f1;
+/* Page container — subtle backdrop */
+.ant-pro-page-container {
+  background: transparent !important;
 }
 
-::-webkit-scrollbar-thumb {
-  background: #c1c1c1;
-  border-radius: 3px;
+.ant-pro-page-container .ant-page-header {
+  background: rgba(255, 255, 255, 0.7) !important;
+  backdrop-filter: blur(8px);
+  border-radius: 12px;
+  margin-bottom: 12px;
 }
 
-::-webkit-scrollbar-thumb:hover {
-  background: #a8a8a8;
+/* Content cards — white with enhanced shadows */
+.ant-pro-table,
+.ant-card {
+  border-radius: 12px !important;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.08), 0 1px 4px rgba(0, 0, 0, 0.04) !important;
+  transition: box-shadow 0.3s ease;
 }
+
+.ant-card:hover {
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.06) !important;
+}
+
+/* ProTable card */
+.ant-pro-table .ant-card {
+  background: rgba(255, 255, 255, 0.95) !important;
+  backdrop-filter: blur(8px);
+}
+
+/* Menu items — white text for sidebar */
+.ant-pro-sider .ant-menu-item,
+.ant-pro-sider .ant-menu-submenu-title {
+  color: rgba(255, 255, 255, 0.85) !important;
+}
+
+.ant-pro-sider .ant-menu-item:hover,
+.ant-pro-sider .ant-menu-submenu-title:hover {
+  color: #fff !important;
+  background: rgba(255, 255, 255, 0.15) !important;
+}
+
+.ant-pro-sider .ant-menu-item-selected {
+  background: rgba(255, 255, 255, 0.25) !important;
+  color: #fff !important;
+  font-weight: 600;
+}
+
+/* Statistic cards — colored accent borders */
+.ant-statistic {
+  padding: 8px 0;
+}
+
+/* ProTable header accent */
+.ant-pro-table-list-toolbar-title {
+  font-weight: 700 !important;
+  font-size: 16px !important;
+}
+
+/* Button enhancements */
+.ant-btn-primary {
+  box-shadow: 0 2px 8px rgba(24, 144, 255, 0.35) !important;
+}
+
+.ant-btn-primary:hover {
+  box-shadow: 0 4px 16px rgba(24, 144, 255, 0.5) !important;
+  transform: translateY(-1px);
+}
+
+/* ---- Scrollbar (colored to match theme) ---- */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: rgba(255,255,255,0.1); }
+::-webkit-scrollbar-thumb { background: rgba(24,144,255,0.5); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(24,144,255,0.7); }
+
+/* ---- Login page — keep full screen gradient ---- */
+/* (Login page uses inline styles so it overrides body styles) */

@@ -11,12 +11,16 @@ import {
   BarChartOutlined,
   SettingOutlined,
   LogoutOutlined,
+  FileTextOutlined,
+  BellOutlined,
+  CloudServerOutlined,
 } from '@ant-design/icons';
 import { Dropdown, Avatar, message } from 'antd';
 import { useAuthStore } from './store/useAuthStore';
 
 // Pages
 import Login from './pages/Login';
+import Register from './pages/Register';
 import Dashboard from './pages/Dashboard';
 
 // Data pages
@@ -51,6 +55,15 @@ import FullDataQuery from './pages/analytics/FullDataQuery';
 
 // System pages
 import UserManagement from './pages/system/UserManagement';
+
+// Document pages
+import DocumentList from './pages/document/DocumentList';
+
+// Notification pages
+import NotificationCenter from './pages/notification/NotificationCenter';
+
+// Integration pages
+import IntegrationManagement from './pages/integration/IntegrationManagement';
 
 const menuData: MenuDataItem[] = [
   {
@@ -92,6 +105,7 @@ const menuData: MenuDataItem[] = [
       { path: '/operation/customs-clearance', name: '报关管理' },
       { path: '/operation/warehouse', name: '仓储管理' },
       { path: '/operation/certificate', name: '办证管理' },
+      { path: '/operation/documents', name: '文档管理' },
     ],
   },
   {
@@ -119,6 +133,8 @@ const menuData: MenuDataItem[] = [
     icon: <SettingOutlined />,
     children: [
       { path: '/system/users', name: '用户管理' },
+      { path: '/system/notifications', name: '通知中心' },
+      { path: '/system/integration', name: '系统集成' },
     ],
   },
 ];
@@ -129,14 +145,17 @@ const App: React.FC = () => {
   const { user, token, logout } = useAuthStore();
   const [pathname, setPathname] = useState(location.pathname);
 
+  const { fetchUser } = useAuthStore();
+
+  useEffect(() => {
+    if (token) {
+      fetchUser();
+    }
+  }, []);
+
   useEffect(() => {
     if (location.pathname !== '/login' && !token) {
-      // For dev: auto-set a demo token so we don't get stuck at login
-      if (import.meta.env.DEV || true) {
-        localStorage.setItem('token', 'demo-token');
-      } else {
-        navigate('/login');
-      }
+      navigate('/login');
     }
   }, [location.pathname, token, navigate]);
 
@@ -144,10 +163,11 @@ const App: React.FC = () => {
     setPathname(location.pathname);
   }, [location.pathname]);
 
-  if (location.pathname === '/login') {
+  if (location.pathname === '/login' || location.pathname === '/register') {
     return (
       <Routes>
         <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
       </Routes>
     );
   }
@@ -235,6 +255,7 @@ const App: React.FC = () => {
           <Route path="/operation/customs-clearance" element={<CustomsClearance />} />
           <Route path="/operation/warehouse" element={<WarehouseManagement />} />
           <Route path="/operation/certificate" element={<CertificateManagement />} />
+          <Route path="/operation/documents" element={<DocumentList />} />
 
           {/* Finance routes */}
           <Route path="/finance/accounts-receivable" element={<AccountsReceivable />} />
@@ -247,6 +268,8 @@ const App: React.FC = () => {
 
           {/* System routes */}
           <Route path="/system/users" element={<UserManagement />} />
+          <Route path="/system/notifications" element={<NotificationCenter />} />
+          <Route path="/system/integration" element={<IntegrationManagement />} />
 
           {/* Default redirect */}
           <Route path="/" element={<Dashboard />} />

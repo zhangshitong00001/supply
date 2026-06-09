@@ -1,79 +1,78 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState, useEffect } from 'react';
 import ProTable, { ProColumns, ActionType } from '@ant-design/pro-table';
-import { Button, Tag, message, Space } from 'antd';
-import { PlusOutlined } from '@ant-design/icons';
+import { Button, Tag, Space, message, Modal, Form, Input, Select, DatePicker, InputNumber } from 'antd';
+import { PlusOutlined, FormOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
+import api from '../../services/api';
 
-interface ContractItem {
-  id: number;
-  contractNo: string;
-  customerName: string;
-  contractType: string;
-  totalAmount: string;
-  signedDate: string;
-  expiryDate: string;
-  status: string;
-  createdAt: string;
-}
-
-const mockContracts: ContractItem[] = [
-  { id: 1, contractNo: 'CTR20260601001', customerName: '深圳锐科电子科技有限公司', contractType: '采购合同', totalAmount: '13,750.00', signedDate: '2026-06-01', expiryDate: '2026-12-31', status: '执行中', createdAt: '2026-06-01 15:30:00' },
-  { id: 2, contractNo: 'CTR20260530001', customerName: '上海华仪电子有限公司', contractType: '服务合同', totalAmount: '187,000.00', signedDate: '2026-05-30', expiryDate: '2026-08-30', status: '执行中', createdAt: '2026-05-30 10:00:00' },
-  { id: 3, contractNo: 'CTR20260525001', customerName: '北京中科创新科技有限公司', contractType: '采购合同', totalAmount: '825,000.00', signedDate: '2026-05-25', expiryDate: '2026-11-25', status: '待签署', createdAt: '2026-05-25 14:00:00' },
-  { id: 4, contractNo: 'CTR20260520001', customerName: '杭州海康威视数字技术股份有限公司', contractType: '采购合同', totalAmount: '281,600.00', signedDate: '2026-05-20', expiryDate: '2026-09-20', status: '已完成', createdAt: '2026-05-20 09:30:00' },
-  { id: 5, contractNo: 'CTR20260515001', customerName: '武汉烽火通信科技有限公司', contractType: '服务合同', totalAmount: '742,500.00', signedDate: '2026-05-15', expiryDate: '2026-10-15', status: '执行中', createdAt: '2026-05-15 11:00:00' },
-  { id: 6, contractNo: 'CTR20260510001', customerName: '广州鑫达贸易有限公司', contractType: '采购合同', totalAmount: '9,350.00', signedDate: '2026-05-10', expiryDate: '2026-07-10', status: '执行中', createdAt: '2026-05-10 16:00:00' },
-  { id: 7, contractNo: 'CTR20260505001', customerName: '成都天马微电子有限公司', contractType: '采购合同', totalAmount: '594,000.00', signedDate: '2026-05-05', expiryDate: '2026-08-05', status: '已完成', createdAt: '2026-05-05 13:00:00' },
-];
+interface ContractItem { id: number; contract_no: string; customer_name: string; status: string; total_amount: number; signed_at: string; created_at: string; }
 
 const statusMap: Record<string, { color: string; text: string }> = {
-  '待签署': { color: 'orange', text: '待签署' },
-  '执行中': { color: 'processing', text: '执行中' },
-  '已完成': { color: 'success', text: '已完成' },
-  '已终止': { color: 'default', text: '已终止' },
+  DRAFT: { color: 'default', text: '草稿' }, SIGNED: { color: 'success', text: '已签署' },
+  EXECUTING: { color: 'processing', text: '执行中' }, COMPLETED: { color: 'success', text: '已完成' }, TERMINATED: { color: 'default', text: '已终止' },
 };
 
 const ContractList: React.FC = () => {
   const actionRef = useRef<ActionType>();
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createLoading, setCreateLoading] = useState(false);
+  const [customers, setCustomers] = useState<any[]>([]);
+  const [form] = Form.useForm();
+
+  useEffect(() => {
+    api.get('/customers', { params: { size: 200 } }).then((res: any) => {
+      setCustomers((res.data?.content || []).map((c: any) => ({ value: c.id, label: c.name_cn })));
+    }).catch(() => {});
+  }, []);
 
   const columns: ProColumns<ContractItem>[] = [
-    { title: '合同编号', dataIndex: 'contractNo', key: 'contractNo', width: 160, search: false },
-    { title: '客户名称', dataIndex: 'customerName', key: 'customerName', ellipsis: true },
-    { title: '合同类型', dataIndex: 'contractType', key: 'contractType', width: 100, search: false, render: (val) => <Tag>{val}</Tag> },
-    { title: '总金额 (CNY)', dataIndex: 'totalAmount', key: 'totalAmount', width: 130, search: false },
-    { title: '签署日期', dataIndex: 'signedDate', key: 'signedDate', width: 120, search: false, render: (_, record) => dayjs(record.signedDate).format('YYYY-MM-DD') },
-    { title: '到期日期', dataIndex: 'expiryDate', key: 'expiryDate', width: 120, search: false, render: (_, record) => dayjs(record.expiryDate).format('YYYY-MM-DD') },
-    {
-      title: '状态', dataIndex: 'status', key: 'status', width: 90,
-      valueType: 'select',
-      valueEnum: { '待签署': { text: '待签署' }, '执行中': { text: '执行中' }, '已完成': { text: '已完成' } },
-      render: (_, record) => <Tag color={statusMap[record.status]?.color}>{record.status}</Tag>,
-    },
-    { title: '创建时间', dataIndex: 'createdAt', key: 'createdAt', width: 170, search: false, render: (_, record) => dayjs(record.createdAt).format('YYYY-MM-DD HH:mm') },
-    {
-      title: '操作', key: 'action', width: 120, search: false,
-      render: () => <Space><a onClick={() => message.info('查看合同')}>查看</a><a onClick={() => message.info('编辑合同')}>编辑</a></Space>,
-    },
+    { title: '合同编号', dataIndex: 'contract_no', key: 'contract_no', width: 170, search: false },
+    { title: '客户', dataIndex: 'customer_name', key: 'customer_name', width: 200, ellipsis: true, fieldProps: { placeholder: '搜索' } },
+    { title: '总金额', dataIndex: 'total_amount', key: 'total_amount', width: 130, search: false,
+      render: (_, r) => r.total_amount ? `CNY ${Number(r.total_amount).toLocaleString()}` : '-' },
+    { title: '状态', dataIndex: 'status', key: 'status', width: 90,
+      render: (_, r) => <Tag color={statusMap[r.status]?.color || 'default'}>{statusMap[r.status]?.text || r.status}</Tag> },
+    { title: '创建时间', dataIndex: 'created_at', key: 'created_at', width: 170, search: false,
+      render: (_, r) => r.created_at ? dayjs(r.created_at).format('YYYY-MM-DD HH:mm') : '-' },
+    { title: '操作', key: 'action', width: 140, search: false,
+      render: (_, r) => <Space size="small">
+        {r.status === 'DRAFT' && <a onClick={() => { Modal.confirm({ title: '签署合同', content: `确认签署合同 ${r.contract_no}？`, onOk: async () => { await api.put(`/contracts/${r.contract_no}/status`, { status: 'SIGNED' }); message.success('已签署'); actionRef.current?.reload(); } }); }}><FormOutlined /> 签署</a>}
+        {r.status === 'SIGNED' && <a onClick={async () => { await api.put(`/contracts/${r.contract_no}/status`, { status: 'EXECUTING' }); message.success('开始执行'); actionRef.current?.reload(); }}>执行</a>}
+        {r.status === 'EXECUTING' && <a onClick={async () => { await api.put(`/contracts/${r.contract_no}/status`, { status: 'COMPLETED' }); message.success('已完成'); actionRef.current?.reload(); }}>完成</a>}
+      </Space> },
   ];
 
+  const handleCreate = async () => {
+    try {
+      const values = await form.validateFields();
+      setCreateLoading(true);
+      await api.post('/contracts', values);
+      message.success('合同创建成功'); setCreateOpen(false); form.resetFields(); actionRef.current?.reload();
+    } catch (err: any) { if (!err?.errorFields) message.error(err?.response?.data?.message || '创建失败'); }
+    finally { setCreateLoading(false); }
+  };
+
   return (
-    <ProTable<ContractItem>
-      headerTitle="合同列表"
-      actionRef={actionRef}
-      rowKey="id"
-      search={{ labelWidth: 'auto' }}
-      toolBarRender={() => [<Button key="create" type="primary" icon={<PlusOutlined />} onClick={() => message.info('新建合同')}>新建合同</Button>]}
-      request={async (params) => {
-        let data = [...mockContracts];
-        if (params.customerName) data = data.filter((item) => item.customerName.includes(params.customerName as string));
-        if (params.status) data = data.filter((item) => item.status === params.status);
-        const page = (params.current || 1) - 1;
-        return { data: data.slice(page * (params.pageSize || 10), (page + 1) * (params.pageSize || 10)), total: data.length, success: true };
-      }}
-      columns={columns}
-      pagination={{ pageSize: 10 }}
-    />
+    <>
+      <ProTable<ContractItem> headerTitle="合同列表" actionRef={actionRef} rowKey="id" search={{ labelWidth: 'auto' }}
+        toolBarRender={() => [<Button key="create" type="primary" icon={<PlusOutlined />} onClick={() => { form.resetFields(); setCreateOpen(true); }}>新建合同</Button>]}
+        request={async (params) => {
+          try { const res: any = await api.get('/contracts', { params: { keyword: params.customer_name || undefined, page: (params.current||1)-1, size: params.pageSize||10 } }); return { data: res.data?.content||[], total: res.data?.total_elements||0, success: true }; }
+          catch { return { data:[], total:0, success:false }; }
+        }} columns={columns} pagination={{ pageSize: 10, showSizeChanger: true, showQuickJumper: true, showTotal: (total: number) => `共 ${total} 条`, pageSizeOptions: ["10","20","50","100"] }} />
+      <Modal title="新建合同" open={createOpen} onCancel={() => setCreateOpen(false)} onOk={handleCreate} confirmLoading={createLoading} width={600} destroyOnClose>
+        <Form form={form} layout="vertical">
+          <Form.Item name="customer_id" label="客户" rules={[{ required: true, message: '请选择客户' }]}>
+            <Select showSearch optionFilterProp="label" placeholder="选择客户" options={customers} />
+          </Form.Item>
+          <Form.Item name="contract_amount" label="合同金额"><InputNumber min={0} style={{ width: '100%' }} /></Form.Item>
+          <Form.Item name="currency" label="币种" initialValue="CNY"><Select options={['CNY','USD','EUR'].map(v=>({value:v,label:v}))} /></Form.Item>
+          <Form.Item name="effective_date" label="生效日期"><DatePicker style={{ width: '100%' }} /></Form.Item>
+          <Form.Item name="expiry_date" label="到期日期"><DatePicker style={{ width: '100%' }} /></Form.Item>
+          <Form.Item name="remark" label="备注"><Input.TextArea rows={2} /></Form.Item>
+        </Form>
+      </Modal>
+    </>
   );
 };
-
 export default ContractList;

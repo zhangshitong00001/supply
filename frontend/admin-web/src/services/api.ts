@@ -2,7 +2,7 @@ import axios from 'axios';
 import { message } from 'antd';
 
 const api = axios.create({
-  baseURL: '/api/v1',
+  baseURL: '/supply/api/v1',
   timeout: 30000,
 });
 
@@ -28,11 +28,9 @@ api.interceptors.response.use(
   (error) => {
     if (error.response?.status === 401) {
       localStorage.removeItem('token');
-      message.error('登录已过期，请重新登录');
-      window.location.href = '/login';
+      window.location.href = '/supply/login';
+      return Promise.reject(error);
     }
-    const msg = error.response?.data?.message || error.message || '请求失败';
-    message.error(msg);
     return Promise.reject(error);
   },
 );

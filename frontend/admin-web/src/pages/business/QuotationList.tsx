@@ -1,79 +1,75 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState, useEffect } from 'react';
 import ProTable, { ProColumns, ActionType } from '@ant-design/pro-table';
-import { Button, Tag, message, Space } from 'antd';
-import { PlusOutlined } from '@ant-design/icons';
+import { Button, Tag, Space, message, Modal, Form, Input, Select, DatePicker, InputNumber } from 'antd';
+import { PlusOutlined, SendOutlined, FileTextOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
+import api from '../../services/api';
 
-interface QuotationItem {
-  id: number;
-  quotationNo: string;
-  customerName: string;
-  productName: string;
-  totalAmount: string;
-  currency: string;
-  validUntil: string;
-  status: string;
-  createdBy: string;
-  createdAt: string;
-}
-
-const mockQuotations: QuotationItem[] = [
-  { id: 1, quotationNo: 'QTN20260601001', customerName: '深圳锐科电子科技有限公司', productName: '集成电路IC芯片', totalAmount: '13,750.00', currency: 'CNY', validUntil: '2026-06-15', status: '待确认', createdBy: '张业务', createdAt: '2026-06-01 14:00:00' },
-  { id: 2, quotationNo: 'QTN20260601002', customerName: '广州鑫达贸易有限公司', productName: 'LED灯珠组件', totalAmount: '9,350.00', currency: 'CNY', validUntil: '2026-06-20', status: '已确认', createdBy: '李业务', createdAt: '2026-06-01 15:30:00' },
-  { id: 3, quotationNo: 'QTN20260531001', customerName: '上海华仪电子有限公司', productName: '精密传感器模块', totalAmount: '187,000.00', currency: 'CNY', validUntil: '2026-06-10', status: '已确认', createdBy: '王业务', createdAt: '2026-05-31 16:00:00' },
-  { id: 4, quotationNo: 'QTN20260531002', customerName: '北京中科创新科技有限公司', productName: '实验室分析仪器', totalAmount: '825,000.00', currency: 'CNY', validUntil: '2026-06-25', status: '待确认', createdBy: '赵业务', createdAt: '2026-05-31 14:30:00' },
-  { id: 5, quotationNo: 'QTN20260530001', customerName: '杭州海康威视数字技术股份有限公司', productName: '监控摄像头模组', totalAmount: '281,600.00', currency: 'CNY', validUntil: '2026-06-05', status: '已过期', createdBy: '王业务', createdAt: '2026-05-30 09:00:00' },
-  { id: 6, quotationNo: 'QTN20260529001', customerName: '武汉烽火通信科技有限公司', productName: '光纤收发器', totalAmount: '742,500.00', currency: 'CNY', validUntil: '2026-06-30', status: '已确认', createdBy: '赵业务', createdAt: '2026-05-29 11:00:00' },
-  { id: 7, quotationNo: 'QTN20260528001', customerName: '成都天马微电子有限公司', productName: 'LCD显示面板', totalAmount: '594,000.00', currency: 'CNY', validUntil: '2026-06-12', status: '待确认', createdBy: '李业务', createdAt: '2026-05-28 16:30:00' },
-];
+interface QuotationItem { id: number; quotation_no: string; customer_name: string; status: string; valid_until: string; created_at: string; }
 
 const statusMap: Record<string, { color: string; text: string }> = {
-  '待确认': { color: 'blue', text: '待确认' },
-  '已确认': { color: 'success', text: '已确认' },
-  '已过期': { color: 'default', text: '已过期' },
+  DRAFT: { color: 'default', text: '草稿' }, SUBMITTED: { color: 'blue', text: '待确认' },
+  ACCEPTED: { color: 'success', text: '已确认' }, EXPIRED: { color: 'default', text: '已过期' }, CONVERTED: { color: 'purple', text: '已转合同' },
 };
 
 const QuotationList: React.FC = () => {
   const actionRef = useRef<ActionType>();
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createLoading, setCreateLoading] = useState(false);
+  const [customers, setCustomers] = useState<any[]>([]);
+  const [form] = Form.useForm();
+
+  useEffect(() => {
+    api.get('/customers', { params: { size: 200 } }).then((res: any) => {
+      setCustomers((res.data?.content || []).map((c: any) => ({ value: c.id, label: c.name_cn })));
+    }).catch(() => {});
+  }, []);
 
   const columns: ProColumns<QuotationItem>[] = [
-    { title: '报价编号', dataIndex: 'quotationNo', key: 'quotationNo', width: 160, search: false },
-    { title: '客户名称', dataIndex: 'customerName', key: 'customerName', ellipsis: true },
-    { title: '产品名称', dataIndex: 'productName', key: 'productName', ellipsis: true },
-    { title: '总金额', dataIndex: 'totalAmount', key: 'totalAmount', width: 120, search: false },
-    { title: '有效期至', dataIndex: 'validUntil', key: 'validUntil', width: 120, search: false, render: (_, record) => dayjs(record.validUntil).format('YYYY-MM-DD') },
-    {
-      title: '状态', dataIndex: 'status', key: 'status', width: 90,
-      valueType: 'select',
-      valueEnum: { '待确认': { text: '待确认' }, '已确认': { text: '已确认' }, '已过期': { text: '已过期' } },
-      render: (_, record) => <Tag color={statusMap[record.status]?.color}>{record.status}</Tag>,
-    },
-    { title: '创建人', dataIndex: 'createdBy', key: 'createdBy', width: 90, search: false },
-    { title: '创建时间', dataIndex: 'createdAt', key: 'createdAt', width: 170, search: false, render: (_, record) => dayjs(record.createdAt).format('YYYY-MM-DD HH:mm') },
-    {
-      title: '操作', key: 'action', width: 120, search: false,
-      render: () => <Space><a onClick={() => message.info('查看报价')}>查看</a><a onClick={() => message.info('生成合同')}>生成合同</a></Space>,
-    },
+    { title: '报价编号', dataIndex: 'quotation_no', key: 'quotation_no', width: 170, search: false },
+    { title: '客户', dataIndex: 'customer_name', key: 'customer_name', width: 180, ellipsis: true },
+    { title: '有效期', dataIndex: 'valid_until', key: 'valid_until', width: 120, search: false,
+      render: (_, r) => r.valid_until ? dayjs(r.valid_until).format('YYYY-MM-DD') : '-' },
+    { title: '状态', dataIndex: 'status', key: 'status', width: 90,
+      render: (_, r) => <Tag color={statusMap[r.status]?.color || 'default'}>{statusMap[r.status]?.text || r.status}</Tag> },
+    { title: '创建时间', dataIndex: 'created_at', key: 'created_at', width: 170, search: false,
+      render: (_, r) => r.created_at ? dayjs(r.created_at).format('YYYY-MM-DD HH:mm') : '-' },
+    { title: '操作', key: 'action', width: 180, search: false,
+      render: (_, r) => <Space size="small">
+        {r.status === 'SUBMITTED' && <a onClick={async () => { await api.post(`/quotations/${r.quotation_no}/send-to-customer`); message.success('已发送'); actionRef.current?.reload(); }}><SendOutlined /> 发送</a>}
+        {['SUBMITTED','ACCEPTED'].includes(r.status) && <a onClick={async () => { await api.post(`/quotations/${r.quotation_no}/convert-to-contract`); message.success('已转合同'); actionRef.current?.reload(); }}><FileTextOutlined /> 转合同</a>}
+      </Space> },
   ];
 
+  const handleCreate = async () => {
+    try {
+      const values = await form.validateFields();
+      setCreateLoading(true);
+      await api.post('/quotations', values);
+      message.success('报价单创建成功'); setCreateOpen(false); form.resetFields(); actionRef.current?.reload();
+    } catch (err: any) { if (!err?.errorFields) message.error(err?.response?.data?.message || '创建失败'); }
+    finally { setCreateLoading(false); }
+  };
+
   return (
-    <ProTable<QuotationItem>
-      headerTitle="报价列表"
-      actionRef={actionRef}
-      rowKey="id"
-      search={{ labelWidth: 'auto' }}
-      toolBarRender={() => [<Button key="create" type="primary" icon={<PlusOutlined />} onClick={() => message.info('新建报价')}>新建报价</Button>]}
-      request={async (params) => {
-        let data = [...mockQuotations];
-        if (params.customerName) data = data.filter((item) => item.customerName.includes(params.customerName as string));
-        if (params.status) data = data.filter((item) => item.status === params.status);
-        const page = (params.current || 1) - 1;
-        return { data: data.slice(page * (params.pageSize || 10), (page + 1) * (params.pageSize || 10)), total: data.length, success: true };
-      }}
-      columns={columns}
-      pagination={{ pageSize: 10 }}
-    />
+    <>
+      <ProTable<QuotationItem> headerTitle="报价列表" actionRef={actionRef} rowKey="id" search={{ labelWidth: 'auto' }}
+        toolBarRender={() => [<Button key="create" type="primary" icon={<PlusOutlined />} onClick={() => { form.resetFields(); setCreateOpen(true); }}>新建报价</Button>]}
+        request={async (params) => {
+          try { const res: any = await api.get('/quotations', { params: { keyword: params.customer_name || undefined, page: (params.current||1)-1, size: params.pageSize||10 } }); return { data: res.data?.content||[], total: res.data?.total_elements||0, success: true }; }
+          catch { return { data:[], total:0, success:false }; }
+        }} columns={columns} pagination={{ pageSize: 10, showSizeChanger: true, showQuickJumper: true, showTotal: (total: number) => `共 ${total} 条`, pageSizeOptions: ["10","20","50","100"] }} />
+      <Modal title="新建报价" open={createOpen} onCancel={() => setCreateOpen(false)} onOk={handleCreate} confirmLoading={createLoading} width={600} destroyOnClose>
+        <Form form={form} layout="vertical">
+          <Form.Item name="customer_id" label="客户" rules={[{ required: true, message: '请选择客户' }]}>
+            <Select showSearch optionFilterProp="label" placeholder="选择客户" options={customers} />
+          </Form.Item>
+          <Form.Item name="total_amount" label="总金额"><InputNumber min={0} style={{ width: '100%' }} /></Form.Item>
+          <Form.Item name="currency" label="币种" initialValue="CNY"><Select options={['CNY','USD','EUR'].map(v=>({value:v,label:v}))} /></Form.Item>
+          <Form.Item name="valid_until" label="有效期至"><DatePicker style={{ width: '100%' }} /></Form.Item>
+        </Form>
+      </Modal>
+    </>
   );
 };
-
 export default QuotationList;

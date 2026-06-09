@@ -1,39 +1,42 @@
 import React from 'react';
 import ProTable, { ProColumns } from '@ant-design/pro-table';
 import { Tag } from 'antd';
-import dayjs from 'dayjs';
+import api from '../../services/api';
 
 interface CustomsInfo {
   id: number;
-  hsCode: string;
-  productName: string;
-  supervisionCode: string;
-  tariffRate: string;
-  vatRate: string;
-  restrictions: string;
-  updatedAt: string;
+  hs_code: string;
+  product_name_cn: string;
+  product_name_en: string;
+  supervision_conditions: string;
+  import_tax_rate: number;
+  export_tax_rate: number;
+  vat_rate: number;
+  consumption_tax_rate: number;
+  unit: string;
+  is_active: boolean;
 }
-
-const mockData: CustomsInfo[] = [
-  { id: 1, hsCode: '8471.30.0100', productName: '便携式自动数据处理设备（重量≤10kg）', supervisionCode: 'A', tariffRate: '0%', vatRate: '13%', restrictions: '3C认证', updatedAt: '2026-05-01 10:00:00' },
-  { id: 2, hsCode: '8542.31.0000', productName: '集成电路（处理器及控制器）', supervisionCode: 'M', tariffRate: '0%', vatRate: '13%', restrictions: '', updatedAt: '2026-05-05 14:30:00' },
-  { id: 3, hsCode: '9031.80.9000', productName: '其他测量或检验仪器', supervisionCode: 'A', tariffRate: '2.5%', vatRate: '13%', restrictions: '进口许可证', updatedAt: '2026-04-20 09:00:00' },
-  { id: 4, hsCode: '8523.51.0000', productName: '固态非易失性存储器件（闪存）', supervisionCode: 'O', tariffRate: '0%', vatRate: '13%', restrictions: '', updatedAt: '2026-05-10 11:15:00' },
-  { id: 5, hsCode: '8471.60.0000', productName: '自动数据处理设备的输入或输出部件', supervisionCode: 'A', tariffRate: '0%', vatRate: '13%', restrictions: '3C认证', updatedAt: '2026-04-25 16:00:00' },
-  { id: 6, hsCode: '3926.90.9090', productName: '其他塑料制品', supervisionCode: 'L', tariffRate: '6.5%', vatRate: '13%', restrictions: '', updatedAt: '2026-03-15 08:30:00' },
-  { id: 7, hsCode: '8504.40.1900', productName: '其他稳压电源', supervisionCode: 'A', tariffRate: '0%', vatRate: '13%', restrictions: '3C认证', updatedAt: '2026-05-20 13:00:00' },
-  { id: 8, hsCode: '8528.52.0000', productName: '可直接连接且设计用于信息处理的监视器', supervisionCode: 'A', tariffRate: '0%', vatRate: '13%', restrictions: '3C认证', updatedAt: '2026-05-15 10:45:00' },
-];
 
 const CustomsInfoList: React.FC = () => {
   const columns: ProColumns<CustomsInfo>[] = [
-    { title: 'HS编码', dataIndex: 'hsCode', key: 'hsCode', width: 150 },
-    { title: '商品名称', dataIndex: 'productName', key: 'productName', ellipsis: true },
-    { title: '监管代码', dataIndex: 'supervisionCode', key: 'supervisionCode', width: 100, render: (_, record) => <Tag color="blue">{record.supervisionCode}</Tag> },
-    { title: '关税率', dataIndex: 'tariffRate', key: 'tariffRate', width: 90 },
-    { title: '增值税率', dataIndex: 'vatRate', key: 'vatRate', width: 90 },
-    { title: '限制条件', dataIndex: 'restrictions', key: 'restrictions', width: 120, render: (val) => val ? <Tag color="orange">{val}</Tag> : <Tag color="green">无</Tag> },
-    { title: '更新时间', dataIndex: 'updatedAt', key: 'updatedAt', width: 170, render: (_, record) => dayjs(record.updatedAt).format('YYYY-MM-DD HH:mm') },
+    { title: 'HS编码', dataIndex: 'hs_code', key: 'hs_code', width: 150,
+      fieldProps: { placeholder: '输入HS编码搜索' } },
+    { title: '商品名称(中)', dataIndex: 'product_name_cn', key: 'product_name_cn', ellipsis: true,
+      fieldProps: { placeholder: '输入商品名称搜索' } },
+    { title: '商品名称(英)', dataIndex: 'product_name_en', key: 'product_name_en', ellipsis: true, width: 200, search: false },
+    { title: '监管条件', dataIndex: 'supervision_conditions', key: 'supervision_conditions', width: 100,
+      render: (_, r) => r.supervision_conditions
+        ? <Tag color="blue">{r.supervision_conditions}</Tag>
+        : <Tag color="green">无</Tag> },
+    { title: '进口税率', dataIndex: 'import_tax_rate', key: 'import_tax_rate', width: 90,
+      render: (_, r) => r.import_tax_rate != null ? `${(Number(r.import_tax_rate) * 100).toFixed(1)}%` : '-' },
+    { title: '增值税率', dataIndex: 'vat_rate', key: 'vat_rate', width: 90,
+      render: (_, r) => r.vat_rate != null ? `${(Number(r.vat_rate) * 100).toFixed(1)}%` : '-' },
+    { title: '单位', dataIndex: 'unit', key: 'unit', width: 70, search: false },
+    {
+      title: '状态', dataIndex: 'is_active', key: 'is_active', width: 80,
+      render: (_, r) => <Tag color={r.is_active ? 'success' : 'default'}>{r.is_active ? '有效' : '停用'}</Tag>,
+    },
   ];
 
   return (
@@ -42,14 +45,17 @@ const CustomsInfoList: React.FC = () => {
       rowKey="id"
       search={{ labelWidth: 'auto' }}
       request={async (params) => {
-        let data = [...mockData];
-        if (params.productName) data = data.filter((item) => item.productName.includes(params.productName as string));
-        if (params.hsCode) data = data.filter((item) => item.hsCode.includes(params.hsCode as string));
-        const page = (params.current || 1) - 1;
-        return { data: data.slice(page * (params.pageSize || 10), (page + 1) * (params.pageSize || 10)), total: data.length, success: true };
+        try {
+          const res: any = await api.get('/customs-info/query', { params: {
+            keyword: (params.product_name_cn || params.hs_code) as string || undefined,
+            page: (params.current || 1) - 1,
+            size: params.pageSize || 10,
+          }});
+          return { data: res.data?.content || [], total: res.data?.total_elements || 0, success: true };
+        } catch { return { data: [], total: 0, success: false }; }
       }}
       columns={columns}
-      pagination={{ pageSize: 10 }}
+      pagination={{ pageSize: 10, showSizeChanger: true, showQuickJumper: true, showTotal: (total: number) => `共 ${total} 条`, pageSizeOptions: ["10","20","50","100"] }}
     />
   );
 };

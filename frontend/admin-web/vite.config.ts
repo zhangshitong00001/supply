@@ -4,12 +4,14 @@ import path from 'path';
 
 export default defineConfig({
   plugins: [react()],
+  base: '/supply/',
   server: {
     port: 3000,
     proxy: {
-      '/api': {
+      '/supply/api': {
         target: 'http://localhost:8080',
         changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/supply\/api/, '/api'),
       },
     },
   },

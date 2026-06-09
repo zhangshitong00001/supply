@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Card, Form, Input, Button, message } from 'antd';
 import { UserOutlined, LockOutlined } from '@ant-design/icons';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { useAuthStore } from '../store/useAuthStore';
 
 const Login: React.FC = () => {
@@ -86,7 +86,13 @@ const Login: React.FC = () => {
           </Form.Item>
         </Form>
 
-        <div style={{ textAlign: 'center', marginTop: 24, color: '#999', fontSize: 12 }}>
+        <div style={{ textAlign: 'center', marginTop: 20 }}>
+          <Link to="/register" style={{ color: '#667eea', fontSize: 14 }}>
+            还没有账号？去注册
+          </Link>
+        </div>
+
+        <div style={{ textAlign: 'center', marginTop: 16, color: '#999', fontSize: 12 }}>
           Chuanliang Supply Chain Management System v1.0
         </div>
       </Card>

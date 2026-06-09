@@ -1,0 +1,14 @@
+# Build output
+dist/
+dist-ssr/
+
+# Dependencies
+node_modules/
+
+# Config files
+*.cjs
+*.config.js
+*.config.ts
+
+# Vite env
+vite-env.d.ts
